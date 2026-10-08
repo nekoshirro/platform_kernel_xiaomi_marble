@@ -663,6 +663,18 @@ config TCP_CONG_CDG
 	    D.A. Hayes and G. Armitage. "Revisiting TCP congestion control using
 	    delay gradients." In Networking 2011. Preprint: http://goo.gl/No3vdg
 
+config TCP_CONG_ROCCET
+	tristate "ROCCET TCP"
+	default n
+	help
+	  TCP ROCCET (RTT oriented CUBIC congestion control exTension) is a
+	  sender-side-only congestion control algorithm based on the TCP CUBIC
+	  protocol stack/TCP CUBIC congestion control algorithm that optimizes
+	  its performance. Especially for networks with large buffers
+	  (wireless, cellular networks), TCP ROCCET has improved performance by
+	  maintaining a similar throughput as CUBIC while reducing latency.
+	  For more information, see: https://arxiv.org/abs/2510.25281
+
 config TCP_CONG_BBR
 	tristate "BBR TCP"
 	default n
@@ -685,6 +697,13 @@ config TCP_CONG_BBRPLUS
 	  BBRplus is an enhanced version of BBR (Bottleneck Bandwidth and RTT).
 	  Originally introduced by dog250 & cx9208.
 	  Same as BBR, requires the fq ("Fair Queue") pacing packet scheduler.
+
+config TCP_CONG_ROCCET
+	tristate "ROCCET TCP"
+	default n
+	help
+	  TCP ROCCET extends TCP CUBIC for cellular and 5G networks with large
+	  buffers using RTT-oriented srRTT and ACK-rate congestion signals.
 
 choice
 	prompt "Default TCP congestion control"
@@ -726,6 +745,9 @@ choice
 	config DEFAULT_BBRPLUS
 		bool "BBRplus" if TCP_CONG_BBRPLUS=y
 
+	config DEFAULT_ROCCET
+		bool "ROCCET" if TCP_CONG_ROCCET=y
+
 	config DEFAULT_RENO
 		bool "Reno"
 endchoice
@@ -751,6 +773,7 @@ config DEFAULT_TCP_CONG
 	default "cdg" if DEFAULT_CDG
 	default "bbr" if DEFAULT_BBR
 	default "bbrplus" if DEFAULT_BBRPLUS
+	default "roccet" if DEFAULT_ROCCET
 	default "cubic"
 
 config TCP_SIGPOOL
