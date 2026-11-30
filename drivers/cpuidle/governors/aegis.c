@@ -457,14 +457,18 @@ static struct cpuidle_governor aegis_governor = {
 
 static int __init aegis_init(void)
 {
+	struct device *dev_root;
 	int ret;
 
 	ret = cpuidle_register_governor(&aegis_governor);
 	if (ret)
 		return ret;
 
-	aegis_kobj = kobject_create_and_add("aegis",
-					     &cpu_subsys.dev_root->kobj);
+	dev_root = bus_get_dev_root(&cpu_subsys);
+	if (dev_root) {
+		aegis_kobj = kobject_create_and_add("aegis", &dev_root->kobj);
+		put_device(dev_root);
+	}
 	if (aegis_kobj && sysfs_create_groups(aegis_kobj, aegis_groups)) {
 		kobject_put(aegis_kobj);
 		aegis_kobj = NULL;
