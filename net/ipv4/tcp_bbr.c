@@ -2136,6 +2136,8 @@ static void bbr_init(struct sock *sk)
 	bbr->ecn_alpha = bbr_param(sk, ecn_alpha_init);
 	bbr->alpha_last_delivered = 0;
 	bbr->alpha_last_delivered_ce = 0;
+	bbr->last_round_delivered = 0;
+	bbr->last_round_delivered_ce = 0;
 	/* PLB stripped on 5.10. */
 
 	/* fast_ack_mode removed: KMI-safe version */
