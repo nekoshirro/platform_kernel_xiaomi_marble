@@ -27,6 +27,7 @@
 #include <linux/soc/qcom/panel_event_notifier.h>
 #include "qti_typec_class.h"
 #include <linux/kernel.h>
+#include <linux/math64.h>
 #include <linux/notifier.h>
 
 ATOMIC_NOTIFIER_HEAD(pen_charge_state_notifier);
@@ -2424,6 +2425,70 @@ static struct thermal_zone_device_ops psy_tzd_ops = {
 };
 #endif
 
+static int qti_battery_read_soh(struct battery_chg_dev *bcdev, int *out_soh)
+{
+	struct psy_state *batt_pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
+	struct psy_state *xm_pst = &bcdev->psy_list[PSY_TYPE_XM];
+	int rc, soh = 0;
+
+	rc = read_property_id(bcdev, batt_pst, BATT_SOH);
+	if (rc == 0 && batt_pst->prop[BATT_SOH] > 0 &&
+	    batt_pst->prop[BATT_SOH] <= 100) {
+		*out_soh = batt_pst->prop[BATT_SOH];
+		return 0;
+	}
+
+	rc = read_property_id(bcdev, xm_pst, XM_PROP_FG1_SOH);
+	if (rc == 0 && xm_pst->prop[XM_PROP_FG1_SOH] > 0 &&
+	    xm_pst->prop[XM_PROP_FG1_SOH] <= 100) {
+		*out_soh = xm_pst->prop[XM_PROP_FG1_SOH];
+		return 0;
+	}
+
+	if (read_property_id(bcdev, batt_pst, BATT_CHG_FULL) == 0 &&
+	    read_property_id(bcdev, batt_pst, BATT_CHG_FULL_DESIGN) == 0 &&
+	    batt_pst->prop[BATT_CHG_FULL] > 0 &&
+	    batt_pst->prop[BATT_CHG_FULL_DESIGN] > 0) {
+		u64 pct = div64_u64((u64)batt_pst->prop[BATT_CHG_FULL] * 100ULL,
+				    (u64)batt_pst->prop[BATT_CHG_FULL_DESIGN]);
+		soh = clamp((int)pct, 0, 100);
+		*out_soh = soh;
+		return 0;
+	}
+
+	*out_soh = 0;
+	return rc;
+}
+
+static ssize_t state_of_health_show(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = to_power_supply(dev);
+	struct battery_chg_dev *bcdev = power_supply_get_drvdata(psy);
+	int rc, soh = 0;
+
+	rc = qti_battery_read_soh(bcdev, &soh);
+	if (rc < 0 && soh == 0)
+		return rc;
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", soh);
+}
+static DEVICE_ATTR_RO(state_of_health);
+
+static struct attribute *battery_psy_attrs[] = {
+	&dev_attr_state_of_health.attr,
+	NULL,
+};
+
+static const struct attribute_group battery_psy_attr_group = {
+	.attrs = battery_psy_attrs,
+};
+
+static const struct attribute_group *battery_psy_attr_groups[] = {
+	&battery_psy_attr_group,
+	NULL,
+};
+
 static int battery_chg_init_psy(struct battery_chg_dev *bcdev)
 {
 	struct power_supply_config psy_cfg = {};
@@ -2432,9 +2497,11 @@ static int battery_chg_init_psy(struct battery_chg_dev *bcdev)
 
 	psy_cfg.drv_data = bcdev;
 	psy_cfg.of_node = bcdev->dev->of_node;
+	psy_cfg.attr_grp = battery_psy_attr_groups;
 	bcdev->psy_list[PSY_TYPE_BATTERY].psy =
 		devm_power_supply_register(bcdev->dev, &batt_psy_desc,
 						&psy_cfg);
+	psy_cfg.attr_grp = NULL;
 	if (IS_ERR(bcdev->psy_list[PSY_TYPE_BATTERY].psy)) {
 		rc = PTR_ERR(bcdev->psy_list[PSY_TYPE_BATTERY].psy);
 		bcdev->psy_list[PSY_TYPE_BATTERY].psy = NULL;
@@ -3235,14 +3302,13 @@ static ssize_t soh_show(struct class *c, struct class_attribute *attr,
 {
 	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
 						battery_class);
-	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
-	int rc;
+	int rc, soh = 0;
 
-	rc = read_property_id(bcdev, pst, BATT_SOH);
-	if (rc < 0)
+	rc = qti_battery_read_soh(bcdev, &soh);
+	if (rc < 0 && soh == 0)
 		return rc;
 
-	return scnprintf(buf, PAGE_SIZE, "%d\n", pst->prop[BATT_SOH]);
+	return scnprintf(buf, PAGE_SIZE, "%d\n", soh);
 }
 static CLASS_ATTR_RO(soh);
 
