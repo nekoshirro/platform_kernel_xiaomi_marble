@@ -30,8 +30,8 @@ config ZRAM_WRITEBACK
 
 choice
 	prompt "Default zram compressor"
-	default ZRAM_DEF_COMP_ZSTDN_O if CRYPTO_ZSTDN
 	default ZRAM_DEF_COMP_LZ4 if CRYPTO_LZ4
+	default ZRAM_DEF_COMP_ZSTDN_O if CRYPTO_ZSTDN
 	default ZRAM_DEF_COMP_LZORLE
 	depends on ZRAM
 
