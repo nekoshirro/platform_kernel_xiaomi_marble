@@ -250,7 +250,7 @@ config UNAME_SPOOF_RELEASE
 config UNAME_SPOOF_VERSION
 	string "Spoofed kernel version string (uname -v)"
 	depends on UNAME_SPOOF
-	default ""
+	default "#1 SMP PREEMPT Thu Jun 12 08:20:39 UTC 2025"
 	help
 	  The full version string (uname -v, includes the stock build
 	  timestamp) returned to targeted processes. Leave empty to keep
