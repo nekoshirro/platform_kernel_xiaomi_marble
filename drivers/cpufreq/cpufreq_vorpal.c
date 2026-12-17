@@ -53,28 +53,6 @@
 #define CPUFREQ_VORPAL_VERSION	"2.3"
 #define CPUFREQ_VORPAL_AUTHOR	"Templar Dev"
 
-#ifndef SCHED_FLAG_SUGOV
-#define SCHED_FLAG_SUGOV	0x10000000
-#endif
-
-/*
- * Optional sched helpers for in-tree optimization.
- * Weak linkage allows Vorpal to compile cleanly as a standalone governor
- * on any kernel tree without requiring out-of-tree modifications.
- */
-extern void rfx_get_util_gki510(int cpu, unsigned long boost,
-				unsigned long *util, unsigned long *bwmin) __attribute__((weak));
-extern bool rfx_dl_bw_exceeded_gki510(int cpu, unsigned long bwmin) __attribute__((weak));
-extern int rfx_setattr_sugov_gki510(struct task_struct *t) __attribute__((weak));
-
-enum schedutil_type {
-	FREQUENCY_UTIL,
-	ENERGY_UTIL,
-};
-extern unsigned long schedutil_cpu_util(int cpu, unsigned long util_cfs,
-					unsigned long max, enum schedutil_type type,
-					struct task_struct *p);
-
 /* Tunable constants & architectural defaults */
 
 /* Cluster capacity thresholds (normalized to 1024) */
@@ -1378,28 +1356,12 @@ static unsigned long rfx_iowait_apply(struct rfx_cpu *rfx_c, u64 time,
 
 static void rfx_get_util(struct rfx_cpu *rfx_c, unsigned long boost)
 {
-	if (rfx_get_util_gki510) {
-		rfx_get_util_gki510(rfx_c->cpu, boost, &rfx_c->util, &rfx_c->bwmin);
-	} else {
-		/*
-		 * Fallback for upstream / other trees without GKI helper exports:
-		 * map via standard exported schedutil_cpu_util().
-		 */
-		unsigned long max_cap = arch_scale_cpu_capacity(rfx_c->cpu);
-		unsigned long util = schedutil_cpu_util(rfx_c->cpu, 0, max_cap,
-							FREQUENCY_UTIL, NULL);
-
-		if (boost > util)
-			util = boost;
-		rfx_c->util = min(util, max_cap);
-		rfx_c->bwmin = 0;
-	}
+	rfx_get_util_gki510(rfx_c->cpu, boost, &rfx_c->util, &rfx_c->bwmin);
 }
 
 static inline void rfx_ignore_dl_rate_limit(struct rfx_cpu *rfx_c)
 {
-	if (rfx_dl_bw_exceeded_gki510 &&
-	    rfx_dl_bw_exceeded_gki510(rfx_c->cpu, rfx_c->bwmin))
+	if (rfx_dl_bw_exceeded_gki510(rfx_c->cpu, rfx_c->bwmin))
 		rfx_c->rfx_policy->need_freq_update = true;
 }
 
@@ -1500,13 +1462,7 @@ static inline bool rfx_wake_urgent(struct rfx_policy *p, struct rfx_cpu *rfx_c,
 	if (!max_cap)
 		return false;
 
-	if (rfx_get_util_gki510) {
-		rfx_get_util_gki510(rfx_c->cpu, 0, &util, &bwmin);
-	} else {
-		util = schedutil_cpu_util(rfx_c->cpu, 0, max_cap,
-					  FREQUENCY_UTIL, NULL);
-		bwmin = 0;
-	}
+	rfx_get_util_gki510(rfx_c->cpu, 0, &util, &bwmin);
 
 	if (p->is_little)
 		thresh = max_cap >> 3;		/* 12.5% */
@@ -2126,22 +2082,7 @@ static int rfx_kthread_create(struct rfx_policy *p)
 		return PTR_ERR(thread);
 	}
 
-	if (rfx_setattr_sugov_gki510) {
-		ret = rfx_setattr_sugov_gki510(thread);
-	} else {
-		/* Portable in-driver DEADLINE/SUGOV initialization */
-		struct sched_attr attr = {
-			.size		= sizeof(struct sched_attr),
-			.sched_policy	= SCHED_DEADLINE,
-			.sched_flags	= SCHED_FLAG_SUGOV,
-			.sched_nice	= 0,
-			.sched_priority	= 0,
-			.sched_runtime	=  1000000,
-			.sched_deadline = 10000000,
-			.sched_period	= 10000000,
-		};
-		ret = sched_setattr_nocheck(thread, &attr);
-	}
+	ret = rfx_setattr_sugov_gki510(thread);
 
 	if (ret) {
 		kthread_stop(thread);
