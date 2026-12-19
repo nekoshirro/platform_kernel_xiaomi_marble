@@ -1079,3 +1079,28 @@ int rfx_setattr_sugov_gki510(struct task_struct *t)
 	return sched_setattr_nocheck(t, &attr);
 }
 EXPORT_SYMBOL_GPL(rfx_setattr_sugov_gki510);
+
+/**
+ * sched_cpu_util - Return current CPU utilization metric.
+ * @cpu: Target CPU.
+ */
+unsigned long sched_cpu_util(int cpu)
+{
+	struct rq *rq = cpu_rq(cpu);
+	unsigned long max_cap = arch_scale_cpu_capacity(cpu);
+	unsigned long irq = cpu_util_irq(rq);
+	unsigned long util;
+
+	if (unlikely(irq >= max_cap))
+		return max_cap;
+
+	util = cpu_util_cfs(rq) + cpu_util_rt(rq) + cpu_util_dl(rq);
+	if (util >= max_cap)
+		return max_cap;
+
+	util = scale_irq_capacity(util, irq, max_cap);
+	util += irq;
+
+	return min(util, max_cap);
+}
+EXPORT_SYMBOL_GPL(sched_cpu_util);
