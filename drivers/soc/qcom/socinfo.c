@@ -659,9 +659,9 @@ static const struct soc_id soc_id[] = {
 	{ qcom_board_id(MONTAGUEP) },
 	{ qcom_board_id(CQ7790S) },
 	{ qcom_board_id(CQ7790M) },
+	{ qcom_board_id(MONTAGUEQMB) },
 	{ qcom_board_id(CQ4390M) },
 	{ qcom_board_id(CQ4390S) },
-	{ qcom_board_id(MONTAGUEQMB) },
 };
 
 static struct attribute *msm_custom_socinfo_attrs[MAX_SOCINFO_ATTRS];

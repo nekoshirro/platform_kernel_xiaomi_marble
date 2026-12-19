@@ -31,10 +31,10 @@ static struct {
 	struct socket *sock;
 	struct sockaddr_qrtr bcast_sq;
 	struct list_head lookups;
-	u32 lookup_count;
 	struct kthread_worker kworker;
 	struct kthread_work work;
 	struct task_struct *task;
+	u32 lookup_count;
 	void (*saved_data_ready)(struct sock *sk);
 	int local_node;
 } qrtr_ns;
@@ -909,8 +909,8 @@ void qrtr_ns_remove(void)
 	write_unlock_bh(&qrtr_ns.sock->sk->sk_callback_lock);
 
 	kthread_flush_worker(&qrtr_ns.kworker);
-	synchronize_net();
 	kthread_stop(qrtr_ns.task);
+	synchronize_net();
 
 	/* sock_release() expects the two references that were put during
 	 * qrtr_ns_init(). This function is only called during module remove,
