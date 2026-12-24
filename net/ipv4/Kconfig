@@ -665,7 +665,7 @@ config TCP_CONG_CDG
 
 config TCP_CONG_ROCCET
 	tristate "ROCCET TCP"
-	default y
+	default n
 	help
 	  TCP ROCCET (RTT oriented CUBIC congestion control exTension) is a
 	  sender-side-only congestion control algorithm based on the TCP CUBIC
@@ -707,7 +707,7 @@ config TCP_CONG_ROCCET
 
 config TCP_CONG_ROCCET_V2
 	tristate "ROCCET v2 TCP (Aggressive Wireless/5G)"
-	default y
+	default n
 	help
 	  ROCCET v2 extends TCP ROCCET with wireless random-loss discrimination,
 	  aggressive non-yielding cubic ramp, shorter RTT probing, and adaptive
