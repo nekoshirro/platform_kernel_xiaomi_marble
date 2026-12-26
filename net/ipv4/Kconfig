@@ -706,13 +706,14 @@ config TCP_CONG_ROCCET
 	  buffers using RTT-oriented srRTT and ACK-rate congestion signals.
 
 config TCP_CONG_ROCCET_V2
-	tristate "ROCCET v2 TCP (Aggressive Wireless/5G)"
+	tristate "ROCCET v2.1 TCP (3-Regime Mobile/4G/5G Zero-Yield)"
 	default n
 	help
-	  ROCCET v2 extends TCP ROCCET with wireless random-loss discrimination,
-	  aggressive non-yielding cubic ramp, shorter RTT probing, and adaptive
-	  proactive/draining pacing for high throughput and low latency on 4G/5G
-	  and congested Wi-Fi links.
+	  ROCCET v2.1 upgrades ROCCET v2 with 3-regime delivery-rate and srRTT
+	  control tuned for mobile Wi-Fi and 4G/5G: tight solo low-ping cap
+	  (112% BDP), jitter-filtered loss-immune wireless mode (130% BDP,
+	  bounded extra_acked), HARQ spike filtering, and BDP-scaled zero-yield
+	  competitor/tower takeover (fairness_mode=0).
 
 choice
 	prompt "Default TCP congestion control"
@@ -758,7 +759,7 @@ choice
 		bool "ROCCET" if TCP_CONG_ROCCET=y
 
 	config DEFAULT_ROCCET_V2
-		bool "ROCCET v2" if TCP_CONG_ROCCET_V2=y
+		bool "ROCCET v2.1" if TCP_CONG_ROCCET_V2=y
 
 	config DEFAULT_RENO
 		bool "Reno"
@@ -786,7 +787,7 @@ config DEFAULT_TCP_CONG
 	default "bbr" if DEFAULT_BBR
 	default "bbrplus" if DEFAULT_BBRPLUS
 	default "roccet" if DEFAULT_ROCCET
-	default "roccet_v2" if DEFAULT_ROCCET_V2
+	default "roccet_v2.1" if DEFAULT_ROCCET_V2
 	default "cubic"
 
 config TCP_SIGPOOL
